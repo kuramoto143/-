@@ -41,7 +41,7 @@ test('列が足りないときはエラーで知らせる', () => {
   assert.throws(() => gas.parseRows([['案件', '担当']], '2026-11-15'), /列がありません/);
 });
 
-test('今日・明日・明後日に分かれ、期限切れ・完了・保留は出ない', () => {
+test('期限切れ・今日・明日・明後日に分かれ、完了・保留は出ない', () => {
   const values = [HEADER,
     row('ケント', 'ちいかわ回', '台本', 'takuma', '2026/11/14', '', '未着手'),
     row('ケント', 'ちいかわ回', '編集・提出', '倉本', '2026/11/15', '17:00', '未着手'),
@@ -63,6 +63,10 @@ test('今日・明日・明後日に分かれ、期限切れ・完了・保留�
   const text = gas.buildMorningMessage(tasks, '2026-11-15', 'https://example.com/page');
   assert.equal(text, [
     '【制作の期限】11/15(日)',
+    '',
+    '■ 期限切れ（1件）',
+    '〔takuma〕',
+    '・11/14(土) ケント／ちいかわ回 台本［未着手］',
     '',
     '■ 今日が期限（2件）',
     '〔倉本〕',
@@ -240,6 +244,17 @@ test('Webhookの本文から、記録する発言を取り出す', () => {
   assert.equal(e[1].text, '［画像］');
   assert.equal(e[2].text, '［ファイル］ 台本.docx');
   assert.equal(gas.extractLogEntries('壊れた本文').length, 0);
+});
+
+test('期限切れの行はカードの先頭に日付つきで出る', () => {
+  const values = [HEADER,
+    row('ろびん', '序列', '編集・提出', '倉本', '2026/12/06', '', '未着手'),
+    row('一期一会', '総集編', '編集・提出', '倉本', '', '', '未着手')];
+  const flex = gas.buildFlexMessage(gas.parseRows(values, '2026-12-07'), '2026-12-07', {});
+  const json = JSON.stringify(flex);
+  assert.ok(json.indexOf('期限切れ') !== -1 && json.indexOf('期限切れ') < json.indexOf('今日が期限'));
+  assert.ok(json.includes('"12/6"'));
+  assert.match(flex.altText, /期限切れ1件/);
 });
 
 test('毎朝8:00ちょうどの予約', () => {

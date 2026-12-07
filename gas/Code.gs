@@ -8,7 +8,7 @@
  *   PAGE_URL   : 閲覧ページのURL（任意。入れると通知の末尾に付く）
  */
 
-var CODE_VERSION = '2026-11-25b'; // コードを直したら更新する。selfCheck でデプロイ済みの版と比べる
+var CODE_VERSION = '2026-12-07a'; // コードを直したら更新する。selfCheck でデプロイ済みの版と比べる
 var SHEET_NAME = 'タスク';
 var LOG_SHEET_NAME = 'LINEログ'; // botが受け取ったグループの発言を書き残すタブ
 var TZ = 'Asia/Tokyo';
@@ -216,6 +216,7 @@ function buildMorningMessage(tasks, today, pageUrl) {
   var c = classify(tasks, today);
   var lines = ['【制作の期限】' + formatShort(today)];
   var body = []
+    .concat(c.overdue.length ? section('期限切れ', c.overdue, true) : [])
     .concat(section('今日が期限', c.today, false))
     .concat(section('明日が期限', c.tomorrow, false))
     .concat(section('明後日が期限', c.dayAfter, false));
@@ -276,11 +277,14 @@ function fxRow(t, showDate) {
 function buildFlexMessage(tasks, today, urls) {
   urls = urls || {};
   var c = classify(tasks, today);
-  var sections = [
+  var sections = [];
+  // 期限を過ぎても完了になっていない行。隠すと「なし」ばかりのカードになるため、先頭に出す
+  if (c.overdue.length) sections.push({ title: '期限切れ', short: '期限切れ', date: '', list: c.overdue, color: FX.red, showDate: true });
+  sections = sections.concat([
     { title: '今日が期限', short: '今日', date: today, list: c.today, color: FX.ink },
     { title: '明日が期限', short: '明日', date: addDays(today, 1), list: c.tomorrow, color: FX.sub },
     { title: '明後日が期限', short: '明後日', date: addDays(today, 2), list: c.dayAfter, color: FX.sub }
-  ]; // 3日分は、期限のものが無い日も「なし」と出して、見落としではないと分かるようにする
+  ]); // 3日分は、期限のものが無い日も「なし」と出して、見落としではないと分かるようにする
   if (c.noDue.length) sections.push({ title: '期限日不明', short: '期限日不明', date: '', list: c.noDue, color: FX.sub });
 
   var body = [], rows = 0, omitted = 0;
@@ -304,7 +308,7 @@ function buildFlexMessage(tasks, today, urls) {
       g.tasks.forEach(function (t) {
         if (rows >= FLEX_MAX_ROWS) { omitted++; return; }
         rows++;
-        body.push(fxRow(t, false));
+        body.push(fxRow(t, !!s.showDate));
       });
     });
   });
